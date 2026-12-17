@@ -1,0 +1,878 @@
+{
+  "info": {
+    "_postman_id": "a7f3c8e2-4b1d-4e89-9c12-1048b5e9a001",
+    "name": "PulseOps Backend API",
+    "description": "Complete Postman collection for PulseOps Backend API covering all 33 endpoints with validated request payloads, query params, and automated test scripts to chain scenario variables (tokens, orgId, memberId, projectId, environmentId, apiKeyId, rawApiKey).\n\nRecommended end-to-end test scenario:\n1. Health -> Health Check & Readiness Check\n2. Auth -> Register User (auto-saves accessToken, refreshToken, userId, orgId)\n3. Auth -> Get Current User / Update Profile\n4. Organizations -> Create Organization / Get / Update / List\n5. Auth -> Register Member User (creates second user) -> Organizations -> Add Member -> Update Member Role -> List Members\n6. Projects -> Create Project (auto-saves projectId, environmentId, apiKeyId, rawApiKey) -> List / Get / Update\n7. Environments -> List / Create / Update\n8. API Keys -> List / Create / Rotate / Revoke\n9. Audit Logs -> List Organization Audit Logs\n10. Cleanup -> Delete Environment / Archive or Delete Project / Remove Member / Delete Organization / Logout",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "userEmail", "value": "founder@pulseops.dev", "type": "string" },
+    { "key": "userPassword", "value": "PulseOps123!", "type": "string" },
+    { "key": "newPassword", "value": "PulseOps456!", "type": "string" },
+    { "key": "memberEmail", "value": "developer@pulseops.dev", "type": "string" },
+    { "key": "orgId", "value": "", "type": "string" },
+    { "key": "memberId", "value": "", "type": "string" },
+    { "key": "projectId", "value": "", "type": "string" },
+    { "key": "environmentId", "value": "", "type": "string" },
+    { "key": "apiKeyId", "value": "", "type": "string" },
+    { "key": "rawApiKey", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01. Health",
+      "description": "Liveness and readiness probes.",
+      "item": [
+        {
+          "name": "Health Check (Liveness)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "GET /health - Returns service liveness status."
+          },
+          "response": []
+        },
+        {
+          "name": "Readiness Check (Database)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": ["{{baseUrl}}"],
+              "path": ["health", "ready"]
+            },
+            "description": "GET /health/ready - Verifies database connectivity (200 ready / 503 not ready)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02. Auth",
+      "description": "Authentication, session refresh, logout, profile management, and password change.",
+      "item": [
+        {
+          "name": "Register User (with Initial Org)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data) {",
+                  "  if (json.data.tokens) {",
+                  "    pm.collectionVariables.set('accessToken', json.data.tokens.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.data.tokens.refreshToken);",
+                  "  }",
+                  "  if (json.data.user) {",
+                  "    pm.collectionVariables.set('userId', json.data.user.id);",
+                  "  }",
+                  "  if (Array.isArray(json.data.organizations) && json.data.organizations.length > 0) {",
+                  "    pm.collectionVariables.set('orgId', json.data.organizations[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Praveen Founder\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"organizationName\": \"PulseOps Demo Org\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "POST /api/auth/register - Creates a user and optional initial organization (role: OWNER). Password must be >= 8 chars with upper, lower, and digit."
+          },
+          "response": []
+        },
+        {
+          "name": "Register Member User (Scenario Helper)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dev Teammate\",\n  \"email\": \"{{memberEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Helper request to register a second user ({{memberEmail}}) so you can test Add Member / Update Member Role / Remove Member scenarios without overwriting your primary user's tokens."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data) {",
+                  "  if (json.data.tokens) {",
+                  "    pm.collectionVariables.set('accessToken', json.data.tokens.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.data.tokens.refreshToken);",
+                  "  }",
+                  "  if (json.data.user) {",
+                  "    pm.collectionVariables.set('userId', json.data.user.id);",
+                  "  }",
+                  "  if (Array.isArray(json.data.organizations) && json.data.organizations.length > 0) {",
+                  "    pm.collectionVariables.set('orgId', json.data.organizations[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "POST /api/auth/login - Authenticates user, sets HttpOnly refreshToken cookie, and returns access/refresh tokens."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', json.data.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', json.data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "POST /api/auth/refresh - Rotates refresh token using either the refreshToken cookie or body.refreshToken."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "GET /api/auth/me - Returns authenticated user profile and organizations."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Praveen Updated\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "PATCH /api/auth/me - Updates the authenticated user's display name (2-100 chars)."
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', json.data.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', json.data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "change-password"]
+            },
+            "description": "POST /api/auth/change-password - Verifies currentPassword, updates password, revokes existing refresh tokens, and issues fresh tokens."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('accessToken', '');",
+                  "  pm.collectionVariables.set('refreshToken', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "POST /api/auth/logout - Revokes refresh token (cookie or body) and clears refresh cookie."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03. Organizations & Members",
+      "description": "Organization CRUD and RBAC member management (OWNER, ADMIN, DEVELOPER, VIEWER).",
+      "item": [
+        {
+          "name": "Create Organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('orgId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Engineering\",\n  \"slug\": \"acme-engineering\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations"]
+            },
+            "description": "POST /api/organizations - Creates a new organization with the current user as OWNER. `slug` is optional."
+          },
+          "response": []
+        },
+        {
+          "name": "List Organizations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations"]
+            },
+            "description": "GET /api/organizations - Lists all organizations the authenticated user belongs to."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Organization by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}"]
+            },
+            "description": "GET /api/organizations/:orgId - Returns organization details and counts."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Organization",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Platform\",\n  \"slug\": \"acme-platform\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}"]
+            },
+            "description": "PATCH /api/organizations/:orgId - Requires OWNER or ADMIN. At least one of `name` or `slug` must be provided."
+          },
+          "response": []
+        },
+        {
+          "name": "List Organization Members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}", "members"]
+            },
+            "description": "GET /api/organizations/:orgId/members - Lists all members of the organization."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Organization Member",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('memberId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"role\": \"DEVELOPER\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}", "members"]
+            },
+            "description": "POST /api/organizations/:orgId/members - Requires OWNER or ADMIN. Target user must already be registered. Role: OWNER | ADMIN | DEVELOPER | VIEWER (default DEVELOPER)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Member Role",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ADMIN\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}", "members", "{{memberId}}"]
+            },
+            "description": "PATCH /api/organizations/:orgId/members/:memberId - Requires OWNER or ADMIN. Role: OWNER | ADMIN | DEVELOPER | VIEWER."
+          },
+          "response": []
+        },
+        {
+          "name": "Remove Organization Member",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}", "members", "{{memberId}}"]
+            },
+            "description": "DELETE /api/organizations/:orgId/members/:memberId - Removes member from the organization (or allows member to leave, except last OWNER)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Organization",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}"]
+            },
+            "description": "DELETE /api/organizations/:orgId - Requires OWNER. Permanently deletes the organization and cascades."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04. Audit Logs",
+      "description": "Query organization audit trail (OWNER or ADMIN only).",
+      "item": [
+        {
+          "name": "List Organization Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}/audit-logs?page=1&limit=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "organizations", "{{orgId}}", "audit-logs"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "25" },
+                { "key": "action", "value": "project.created", "disabled": true },
+                { "key": "resourceType", "value": "project", "disabled": true },
+                { "key": "actorUserId", "value": "{{userId}}", "disabled": true }
+              ]
+            },
+            "description": "GET /api/organizations/:orgId/audit-logs - Requires OWNER or ADMIN. Supports optional filters: action, resourceType, actorUserId, page, limit (1-100)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05. Projects",
+      "description": "Project management inside organizations.",
+      "item": [
+        {
+          "name": "List Projects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects?includeArchived=false&page=1&limit=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"],
+              "query": [
+                { "key": "organizationId", "value": "{{orgId}}", "disabled": true },
+                { "key": "search", "value": "core", "disabled": true },
+                { "key": "includeArchived", "value": "false" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "25" }
+              ]
+            },
+            "description": "GET /api/projects - Lists accessible projects with optional organizationId, search, includeArchived, page, limit filters."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data) {",
+                  "  if (json.data.project && json.data.project.id) {",
+                  "    pm.collectionVariables.set('projectId', json.data.project.id);",
+                  "    if (Array.isArray(json.data.project.environments) && json.data.project.environments.length > 0) {",
+                  "      pm.collectionVariables.set('environmentId', json.data.project.environments[0].id);",
+                  "    }",
+                  "  }",
+                  "  if (json.data.initialApiKey) {",
+                  "    pm.collectionVariables.set('apiKeyId', json.data.initialApiKey.id);",
+                  "    pm.collectionVariables.set('rawApiKey', json.data.initialApiKey.rawKey);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationId\": \"{{orgId}}\",\n  \"name\": \"Core Backend API\",\n  \"slug\": \"core-backend-api\",\n  \"platform\": \"nodejs\",\n  \"description\": \"Primary telemetry and ingestion service\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"]
+            },
+            "description": "POST /api/projects - Requires OWNER, ADMIN, or DEVELOPER. Creates project, default environments, and an initial INGESTION API key (rawKey returned once)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Project by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "description": "GET /api/projects/:projectId - Returns project details including environments and active API key count."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Project",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Core Backend API v2\",\n  \"slug\": \"core-backend-api-v2\",\n  \"platform\": \"typescript\",\n  \"description\": \"Updated telemetry service description\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "description": "PATCH /api/projects/:projectId - Requires OWNER, ADMIN, or DEVELOPER. At least one field (name, slug, platform, description) must be provided; description can be null."
+          },
+          "response": []
+        },
+        {
+          "name": "Archive or Delete Project",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}?hard=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"],
+              "query": [
+                { "key": "hard", "value": "false" }
+              ]
+            },
+            "description": "DELETE /api/projects/:projectId - Requires OWNER or ADMIN. Set hard=false to archive, or hard=true to permanently delete."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06. Environments",
+      "description": "Manage deployment environments (DEVELOPMENT, STAGING, PRODUCTION, CUSTOM) under a project.",
+      "item": [
+        {
+          "name": "List Environments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/environments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "environments"]
+            },
+            "description": "GET /api/projects/:projectId/environments - Lists all environments for the project."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Environment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('environmentId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Sandbox\",\n  \"slug\": \"qa-sandbox\",\n  \"type\": \"CUSTOM\",\n  \"isDefault\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/environments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "environments"]
+            },
+            "description": "POST /api/projects/:projectId/environments - Requires OWNER, ADMIN, or DEVELOPER. `type`: DEVELOPMENT | STAGING | PRODUCTION | CUSTOM."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Environment",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Staging\",\n  \"slug\": \"qa-staging\",\n  \"type\": \"STAGING\",\n  \"isDefault\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/environments/{{environmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "environments", "{{environmentId}}"]
+            },
+            "description": "PATCH /api/projects/:projectId/environments/:environmentId - Requires OWNER, ADMIN, or DEVELOPER."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Environment",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/environments/{{environmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "environments", "{{environmentId}}"]
+            },
+            "description": "DELETE /api/projects/:projectId/environments/:environmentId - Requires OWNER or ADMIN."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07. API Keys",
+      "description": "Create, list, rotate, and revoke INGESTION and MANAGEMENT API keys.",
+      "item": [
+        {
+          "name": "List API Keys",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/api-keys?includeRevoked=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "api-keys"],
+              "query": [
+                { "key": "includeRevoked", "value": "false" }
+              ]
+            },
+            "description": "GET /api/projects/:projectId/api-keys - Lists project API keys. Pass includeRevoked=true to include revoked keys."
+          },
+          "response": []
+        },
+        {
+          "name": "Create API Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data) {",
+                  "  if (json.data.id) pm.collectionVariables.set('apiKeyId', json.data.id);",
+                  "  if (json.data.rawKey) pm.collectionVariables.set('rawApiKey', json.data.rawKey);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Staging Ingestion Key\",\n  \"type\": \"INGESTION\",\n  \"environmentId\": \"{{environmentId}}\",\n  \"expiresAt\": \"2028-12-31T23:59:59.000Z\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/api-keys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "api-keys"]
+            },
+            "description": "POST /api/projects/:projectId/api-keys - `type`: INGESTION (OWNER/ADMIN/DEVELOPER) or MANAGEMENT (OWNER/ADMIN only). `environmentId` and `expiresAt` (future ISO timestamp) are optional."
+          },
+          "response": []
+        },
+        {
+          "name": "Rotate API Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data) {",
+                  "  if (json.data.id) pm.collectionVariables.set('apiKeyId', json.data.id);",
+                  "  if (json.data.rawKey) pm.collectionVariables.set('rawApiKey', json.data.rawKey);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/api-keys/{{apiKeyId}}/rotate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "api-keys", "{{apiKeyId}}", "rotate"]
+            },
+            "description": "POST /api/projects/:projectId/api-keys/:keyId/rotate - Revokes the old key and issues a new active key with rawKey returned once."
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke API Key (POST)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/api-keys/{{apiKeyId}}/revoke",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "api-keys", "{{apiKeyId}}", "revoke"]
+            },
+            "description": "POST /api/projects/:projectId/api-keys/:keyId/revoke - Revokes the specified API key."
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke API Key (DELETE alias)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/api-keys/{{apiKeyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "api-keys", "{{apiKeyId}}"]
+            },
+            "description": "DELETE /api/projects/:projectId/api-keys/:keyId - Alias for revoking the specified API key."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
