@@ -18,6 +18,12 @@ declare global {
         projectId: string;
         organizationId: string;
       };
+      apiKeyContext?: {
+        apiKeyId: string;
+        projectId: string;
+        environmentId: string | null;
+        organizationId: string;
+      };
       validated?: {
         body?: unknown;
         params?: unknown;
