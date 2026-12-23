@@ -13,7 +13,9 @@ import apiKeysRoutes from "./modules/api-keys/api-keys.routes.js";
 import auditLogsRoutes from "./modules/audit-logs/audit-logs.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import environmentsRoutes from "./modules/environments/environments.routes.js";
+import eventsRoutes from "./modules/events/events.routes.js";
 import healthRoutes from "./modules/health/health.routes.js";
+import issuesRoutes from "./modules/issues/issues.routes.js";
 import organizationsRoutes from "./modules/organizations/organizations.routes.js";
 import projectsRoutes from "./modules/projects/projects.routes.js";
 
@@ -83,6 +85,8 @@ app.use("/api/organizations/:orgId/audit-logs", auditLogsRoutes);
 app.use("/api/projects", projectsRoutes);
 app.use("/api/projects/:projectId/environments", environmentsRoutes);
 app.use("/api/projects/:projectId/api-keys", apiKeysRoutes);
+app.use("/api/v1/events", eventsRoutes);
+app.use("/api/issues", issuesRoutes);
 
 // Centralized 404 handler — must come after all routes
 app.use(notFound);
