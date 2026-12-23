@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
+import { evaluateAlertRulesForEvent } from "../alert-rules/alert-rules.service.js";
 import { computeFingerprint } from "./events.fingerprint.js";
 import {
   findEnvironmentIdBySlug,
@@ -62,6 +63,22 @@ export async function ingestEvent(
     tags: input.tags as Prisma.InputJsonValue | undefined,
     context: sanitizedContext as Prisma.InputJsonValue | undefined,
     timestamp,
+  });
+
+  await evaluateAlertRulesForEvent({
+    projectId: apiKeyContext.projectId,
+    environmentId,
+    issueId: issue.id,
+    issueTitle: title,
+    level: input.level ?? "ERROR",
+  });
+
+  await evaluateAlertRulesForEvent({
+    projectId: apiKeyContext.projectId,
+    environmentId,
+    issueId: issue.id,
+    issueTitle: title,
+    level: input.level ?? "ERROR",
   });
 
   return {

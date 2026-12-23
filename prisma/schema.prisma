@@ -40,6 +40,26 @@ enum EventLevel {
   FATAL
 }
 
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  TRIGGERED
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum TimelineEntryType {
+  STATE_CHANGE
+  ASSIGNMENT
+  COMMENT
+  ALERT_TRIGGERED
+}
+
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
@@ -53,6 +73,8 @@ model User {
   refreshTokens        RefreshToken[]
   createdOrganizations Organization[]       @relation("OrganizationCreator")
   memberships          OrganizationMember[]
+  assignedIncidents    Incident[]           @relation("IncidentAssignee")
+  incidentTimeline     IncidentTimeline[]   @relation("TimelineActor")
   createdProjects      Project[]            @relation("ProjectCreator")
   createdApiKeys       ApiKey[]             @relation("ApiKeyCreator")
   auditLogs            AuditLog[]           @relation("AuditLogActor")
@@ -129,6 +151,9 @@ model Project {
   apiKeys      ApiKey[]
   issues       Issue[]
   events       Event[]
+  alertRules   AlertRule[]
+  alerts       Alert[]
+  incidents    Incident[]
 
   @@unique([organizationId, slug])
   @@index([organizationId, archivedAt])
@@ -147,8 +172,10 @@ model Environment {
 
   project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   apiKeys ApiKey[]
-  issues  Issue[]
-  events  Event[]
+  issues     Issue[]
+  events     Event[]
+  alertRules AlertRule[]
+  incidents  Incident[]
 
   @@unique([projectId, slug])
   @@index([projectId])
@@ -218,7 +245,9 @@ model Issue {
 
   project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   environment Environment? @relation(fields: [environmentId], references: [id], onDelete: SetNull)
-  events      Event[]
+  events    Event[]
+  alerts    Alert[]
+  incidents Incident[]
 
   @@unique([projectId, fingerprint])
   @@index([projectId, status, lastSeenAt(sort: Desc)])
@@ -251,4 +280,91 @@ model Event {
   @@index([projectId, timestamp(sort: Desc)])
   @@index([issueId, timestamp(sort: Desc)])
   @@map("events")
+}
+
+
+model AlertRule {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String        @map("project_id") @db.Uuid
+  environmentId   String?       @map("environment_id") @db.Uuid
+  name            String
+  isActive        Boolean       @default(true) @map("is_active")
+  minEvents       Int           @default(5) @map("min_events")
+  windowMinutes   Int           @default(5) @map("window_minutes")
+  cooldownMinutes Int           @default(15) @map("cooldown_minutes")
+  severity        AlertSeverity @default(HIGH)
+  levelFilter     EventLevel?   @map("level_filter")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment Environment? @relation(fields: [environmentId], references: [id], onDelete: SetNull)
+  alerts      Alert[]
+
+  @@index([projectId, isActive])
+  @@map("alert_rules")
+}
+
+model Incident {
+  id             String         @id @default(uuid()) @db.Uuid
+  projectId      String         @map("project_id") @db.Uuid
+  environmentId  String?        @map("environment_id") @db.Uuid
+  issueId        String?        @map("issue_id") @db.Uuid
+  title          String
+  status         IncidentStatus @default(TRIGGERED)
+  severity       AlertSeverity  @default(HIGH)
+  assigneeId     String?        @map("assignee_id") @db.Uuid
+  triggeredAt    DateTime       @default(now()) @map("triggered_at")
+  acknowledgedAt DateTime?      @map("acknowledged_at")
+  resolvedAt     DateTime?      @map("resolved_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  project     Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment Environment?       @relation(fields: [environmentId], references: [id], onDelete: SetNull)
+  issue       Issue?             @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  assignee    User?              @relation("IncidentAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  alerts      Alert[]
+  timeline    IncidentTimeline[]
+
+  @@index([projectId, status, triggeredAt(sort: Desc)])
+  @@index([assigneeId, status])
+  @@index([issueId, status])
+  @@map("incidents")
+}
+
+model Alert {
+  id          String        @id @default(uuid()) @db.Uuid
+  projectId   String        @map("project_id") @db.Uuid
+  alertRuleId String        @map("alert_rule_id") @db.Uuid
+  issueId     String        @map("issue_id") @db.Uuid
+  incidentId  String?       @map("incident_id") @db.Uuid
+  severity    AlertSeverity
+  eventCount  Int           @map("event_count")
+  triggeredAt DateTime      @default(now()) @map("triggered_at")
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  alertRule AlertRule @relation(fields: [alertRuleId], references: [id], onDelete: Cascade)
+  issue     Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  incident  Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, triggeredAt(sort: Desc)])
+  @@index([alertRuleId, issueId, triggeredAt(sort: Desc)])
+  @@map("alerts")
+}
+
+model IncidentTimeline {
+  id         String            @id @default(uuid()) @db.Uuid
+  incidentId String            @map("incident_id") @db.Uuid
+  actorId    String?           @map("actor_id") @db.Uuid
+  type       TimelineEntryType
+  message    String
+  metadata   Json?
+  createdAt  DateTime          @default(now()) @map("created_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  actor    User?    @relation("TimelineActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([incidentId, createdAt(sort: Asc)])
+  @@map("incident_timeline")
 }
